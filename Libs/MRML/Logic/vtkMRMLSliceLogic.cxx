@@ -31,6 +31,7 @@
 
 // VTK includes
 #include <vtkAlgorithmOutput.h>
+#include <vtkBoundingBox.h>
 #include <vtkCallbackCommand.h>
 #include <vtkCollection.h>
 #include <vtkCollectionIterator.h>
@@ -2810,8 +2811,26 @@ bool vtkMRMLSliceLogic::GetSliceOffsetRangeResolution(double range[2], double& r
 {
   // Calculate the number of slices in the current range.
   // Extent is between the farthest voxel centers (not voxel sides).
+  // Combine the bounds of all layers so that the range covers every displayed volume.
   double sliceBounds[6] = { 0, -1, 0, -1, 0, -1 };
-  this->GetLowestVolumeSliceBounds(sliceBounds, true);
+  if (this->SliceCompositeNode)
+  {
+    vtkBoundingBox sliceBoundingBox;
+    for (int layer = 0; layer < vtkMRMLSliceLogic::Layer_Last + this->SliceCompositeNode->GetNumberOfAdditionalLayers(); layer++)
+    {
+      vtkMRMLVolumeNode* volumeNode = this->GetNthLayerVolumeNode(layer);
+      if (volumeNode)
+      {
+        double volumeSliceBounds[6] = { 0, -1, 0, -1, 0, -1 };
+        this->GetVolumeSliceBounds(volumeNode, volumeSliceBounds, true);
+        sliceBoundingBox.AddBounds(volumeSliceBounds);
+      }
+    }
+    if (sliceBoundingBox.IsValid())
+    {
+      sliceBoundingBox.GetBounds(sliceBounds);
+    }
+  }
 
   const double* sliceSpacing = this->GetLowestVolumeSliceSpacing();
   if (!sliceSpacing)
